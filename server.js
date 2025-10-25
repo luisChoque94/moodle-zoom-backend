@@ -6,6 +6,10 @@ const rateLimit = require('express-rate-limit');
 const bodyParser = require('body-parser');
 
 const app = express();
+// Cuando se ejecuta detrás de un proxy (como en Render), expresar que confiamos
+// en el proxy para que express-rate-limit pueda obtener la IP real desde
+// 'X-Forwarded-For'. Esto evita el error ERR_ERL_UNEXPECTED_X_FORWARDED_FOR.
+app.set('trust proxy', true);
 const PORT = process.env.PORT || 3000;
 const DEBUG = process.env.DEBUG === 'true';
 const MOODLE_BASE = process.env.MOODLE_BASE;
@@ -31,7 +35,43 @@ app.use('/getZoomLink', limiter);
 async function fetchZoomUrl({ username, password, meetingId, headless = !DEBUG }) {
   if (!username || !password || !meetingId) throw new Error('Falta username/password/meetingId');
 
-  const browser = await puppeteer.launch({ headless, args:['--no-sandbox','--disable-setuid-sandbox'] });
+  const launchOptions = { headless, args: ['--no-sandbox', '--disable-setuid-sandbox'] };
+
+  // Prefer an explicit environment override
+  if (process.env.PUPPETEER_EXECUTABLE_PATH) {
+    launchOptions.executablePath = process.env.PUPPETEER_EXECUTABLE_PATH;
+  } else {
+    // Try a few common system chromium/chrome paths if present
+    const fs = require('fs');
+    const candidates = [
+      '/usr/bin/chromium',
+      '/usr/bin/chromium-browser',
+      '/usr/bin/google-chrome-stable',
+      '/snap/bin/chromium'
+    ];
+    for (const p of candidates) {
+      try {
+        if (fs.existsSync(p)) {
+          launchOptions.executablePath = p;
+          break;
+        }
+      } catch (e) {}
+    }
+  }
+
+  let browser;
+  try {
+    browser = await puppeteer.launch(launchOptions);
+  } catch (launchErr) {
+    // Improve diagnostics in logs to help debugging on Render
+    console.error('Puppeteer launch failed. Launch options:', {
+      executablePath: launchOptions.executablePath,
+      headless: launchOptions.headless,
+      args: launchOptions.args
+    });
+    console.error(launchErr && launchErr.message ? launchErr.message : launchErr);
+    throw launchErr;
+  }
 
   try {
     const page = await browser.newPage();

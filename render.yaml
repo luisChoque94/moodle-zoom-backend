@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: moodle-zoom-backend
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
