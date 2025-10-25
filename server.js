@@ -126,4 +126,7 @@ app.post('/getZoomLink', async (req, res) => {
 });
 
 app.get('/', (req, res) => res.send('Moodle->Zoom proxy running'));
-app.listen(PORT, () => console.log(`Server listening on port ${PORT}`));
+//app.listen(PORT, () => console.log(`Server listening on port ${PORT}`));
+app.listen(PORT, '0.0.0.0', () => {
+  console.log('Server running on port 3000');
+});
