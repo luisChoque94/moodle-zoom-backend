@@ -1,0 +1,8 @@
+# Directorios
+node_modules
+.git
+
+# Archivos
+.env
+Dockerfile
+.dockerignore
